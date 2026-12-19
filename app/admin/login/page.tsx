@@ -17,7 +17,7 @@ export default async function LoginPage({
         <h1 className="mt-1 text-2xl font-extrabold">Đăng nhập</h1>
         {error === "forbidden" && (
           <p className="mt-4 rounded-lg bg-rose-500/10 p-3 text-sm text-rose-300">
-            Tài khoản này không có quyền quản trị.
+            Tài khoản này không có quyền truy cập khu vực này.
           </p>
         )}
         <LoginForm />

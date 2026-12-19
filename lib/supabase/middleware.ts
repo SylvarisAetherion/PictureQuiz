@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { createClient as createAdminClient } from "@supabase/supabase-js";
 
 /** Làm mới session Supabase và chặn /admin khi chưa đăng nhập. */
 export async function updateSession(request: NextRequest) {
@@ -32,12 +33,49 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   const isLogin = pathname === "/admin/login";
+  const isGame = pathname === "/game" || pathname.startsWith("/game/");
+  const isApiGame = pathname.startsWith("/api/game/");
 
-  if (!user && !isLogin) {
+  if (!user && (pathname.startsWith("/admin") || isGame || isApiGame) && !isLogin) {
+    if (isApiGame) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const url = request.nextUrl.clone();
     url.pathname = "/admin/login";
     url.search = "";
     return NextResponse.redirect(url);
+  }
+
+  if (user && (pathname.startsWith("/admin") || isGame || isApiGame) && !isLogin) {
+    const adminSupabase = createAdminClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SECRET_KEY!
+    );
+    const { data: profile } = await adminSupabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const role = profile?.role;
+
+    if (pathname.startsWith("/admin")) {
+      if (role !== "admin") {
+        if (isApiGame) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        const url = request.nextUrl.clone();
+        url.pathname = "/admin/login";
+        url.search = "error=forbidden";
+        return NextResponse.redirect(url);
+      }
+    } else if (isGame || isApiGame) {
+      if (role !== "admin" && role !== "user") {
+        if (isApiGame) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        const url = request.nextUrl.clone();
+        url.pathname = "/admin/login";
+        url.search = "error=forbidden";
+        return NextResponse.redirect(url);
+      }
+    }
   }
 
   return response;

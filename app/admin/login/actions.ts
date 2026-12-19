@@ -40,12 +40,14 @@ export async function login(
     return { error: "Lỗi kiểm tra quyền hạn." };
   }
 
-  if (profile?.role !== "admin") {
+  if (profile?.role === "admin") {
+    redirect("/admin");
+  } else if (profile?.role === "user") {
+    redirect("/game");
+  } else {
     await supabase.auth.signOut();
-    return { error: "Tài khoản này không có quyền quản trị." };
+    return { error: "Tài khoản này không có quyền truy cập." };
   }
-
-  redirect("/admin");
 }
 
 export async function logout() {

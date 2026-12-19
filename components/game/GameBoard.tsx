@@ -224,14 +224,20 @@ export function GameBoard() {
               ) : (
                 <div
                   className={cn(
-                    "grid h-full w-full gap-4 p-4",
+                    "grid h-full w-full gap-4 p-4 place-items-center justify-center",
                     selected.image_urls.length === 1
                       ? "grid-cols-1"
                       : "grid-cols-2",
                   )}
                 >
                   {selected.image_urls.map((url, i) => (
-                    <div key={url + i} className="relative flex min-h-0 items-center justify-center">
+                    <div
+                      key={url + i}
+                      className={cn(
+                        "relative flex min-h-0 h-full w-full items-center justify-center",
+                        selected.image_urls.length > 2 && i === selected.image_urls.length - 1 && selected.image_urls.length % 2 !== 0 && "col-span-2"
+                      )}
+                    >
                       {!loadedImages.has(selected.id + "-" + i) && !brokenImages.has(selected.id + "-" + i) && (
                         <div className="absolute inset-0 flex items-center justify-center text-white/50">
                           Đang tải…
@@ -330,14 +336,14 @@ export function GameBoard() {
           </section>
 
           {/* Question grid */}
-          <aside className="flex min-h-0 flex-col rounded-3xl bg-navy-900/80 p-4 ring-1 ring-white/10">
+          <aside className="flex min-h-0 flex-col justify-start rounded-3xl bg-navy-900/80 p-4 ring-1 ring-white/10">
             <div className="mb-3 flex items-baseline justify-between">
               <h2 className="text-lg font-bold">Câu hỏi</h2>
               <span className="text-sm text-white/50">
                 {done.size}/{questions.length} đã xem
               </span>
             </div>
-            <div className="grid max-h-72 grid-cols-5 gap-2 overflow-y-auto pr-1 lg:max-h-none lg:flex-1">
+            <div className="grid grid-cols-5 gap-2 overflow-y-auto pr-1 content-start lg:flex-1">
               {questions.map((q, i) => {
                 const isSelected = q.id === selectedId;
                 const isDone = done.has(q.id);
