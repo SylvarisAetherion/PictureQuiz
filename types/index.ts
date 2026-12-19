@@ -3,7 +3,7 @@ export type Difficulty = "easy" | "medium" | "hard";
 export type Question = {
   id: string;
   answer: string;
-  image_path: string;
+  image_paths: string[];
   sort_order: number;
   difficulty: Difficulty;
   tags: string[];
@@ -17,5 +17,5 @@ export type GameQuestion = {
   id: string;
   sort_order: number;
   difficulty: Difficulty;
-  image_url: string;
+  image_urls: string[];
 };

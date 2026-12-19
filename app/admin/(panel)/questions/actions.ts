@@ -19,7 +19,7 @@ function revalidateAll() {
 
 /**
  * Tạo / cập nhật câu hỏi. Ảnh đã được trình duyệt upload thẳng lên Storage
- * (tránh giới hạn 4.5 MB request body của Vercel); ở đây chỉ nhận image_path.
+ * (tránh giới hạn 4.5 MB request body của Vercel); ở đây chỉ nhận image_paths.
  */
 export async function saveQuestion(formData: FormData): Promise<ActionResult> {
   const admin = await getAdminOrNull();
@@ -30,7 +30,7 @@ export async function saveQuestion(formData: FormData): Promise<ActionResult> {
 
   const parsed = questionSchema.safeParse({
     answer: String(formData.get("answer") ?? ""),
-    image_path: String(formData.get("image_path") ?? ""),
+    image_paths: formData.getAll("image_paths").map(String),
     difficulty: String(formData.get("difficulty") ?? "medium"),
     sort_order: String(formData.get("sort_order") ?? ""),
     tags: String(formData.get("tags") ?? ""),
@@ -45,7 +45,7 @@ export async function saveQuestion(formData: FormData): Promise<ActionResult> {
   if (id) {
     const { data: existing, error: findError } = await supabase
       .from("questions")
-      .select("image_path, sort_order")
+      .select("image_paths, sort_order")
       .eq("id", id)
       .maybeSingle();
 
@@ -57,7 +57,7 @@ export async function saveQuestion(formData: FormData): Promise<ActionResult> {
       .from("questions")
       .update({
         answer: input.answer,
-        image_path: input.image_path,
+        image_paths: input.image_paths,
         difficulty: input.difficulty,
         tags: input.tags,
         is_active: input.is_active,
@@ -67,9 +67,10 @@ export async function saveQuestion(formData: FormData): Promise<ActionResult> {
 
     if (error) return { ok: false, error: `Không lưu được: ${error.message}` };
 
-    // Chỉ xóa ảnh cũ sau khi bản ghi đã cập nhật thành công.
-    if (existing.image_path !== input.image_path) {
-      await supabase.storage.from(STORAGE_BUCKET).remove([existing.image_path]);
+    // Xóa những ảnh không còn sử dụng trong danh sách mới.
+    const toRemove = existing.image_paths.filter((p: string) => !input.image_paths.includes(p));
+    if (toRemove.length > 0) {
+      await supabase.storage.from(STORAGE_BUCKET).remove(toRemove);
     }
   } else {
     let sortOrder = input.sort_order;
@@ -85,7 +86,7 @@ export async function saveQuestion(formData: FormData): Promise<ActionResult> {
 
     const { error } = await supabase.from("questions").insert({
       answer: input.answer,
-      image_path: input.image_path,
+      image_paths: input.image_paths,
       difficulty: input.difficulty,
       tags: input.tags,
       is_active: input.is_active,
@@ -106,7 +107,7 @@ export async function deleteQuestion(id: string): Promise<ActionResult> {
 
   const { data: existing } = await supabase
     .from("questions")
-    .select("image_path")
+    .select("image_paths")
     .eq("id", id)
     .maybeSingle();
 
@@ -115,8 +116,11 @@ export async function deleteQuestion(id: string): Promise<ActionResult> {
   const { error } = await supabase.from("questions").delete().eq("id", id);
   if (error) return { ok: false, error: `Không xóa được: ${error.message}` };
 
-  if (IMAGE_PATH_REGEX.test(existing.image_path)) {
-    await supabase.storage.from(STORAGE_BUCKET).remove([existing.image_path]);
+  if (existing.image_paths && existing.image_paths.length > 0) {
+    const validPaths = existing.image_paths.filter((p: string) => IMAGE_PATH_REGEX.test(p));
+    if (validPaths.length > 0) {
+      await supabase.storage.from(STORAGE_BUCKET).remove(validPaths);
+    }
   }
 
   revalidateAll();

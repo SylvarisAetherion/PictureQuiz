@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export type LoginState = { error?: string } | undefined;
 
@@ -26,11 +27,18 @@ export async function login(
     return { error: "Email hoặc mật khẩu không đúng." };
   }
 
-  const { data: profile } = await supabase
+  // Use admin client to check role to bypass RLS and ensure we can read the profile
+  const adminSupabase = createAdminClient();
+  const { data: profile, error: profileError } = await adminSupabase
     .from("profiles")
     .select("role")
     .eq("id", data.user.id)
     .maybeSingle();
+
+  if (profileError) {
+    console.error("Profile check error:", profileError);
+    return { error: "Lỗi kiểm tra quyền hạn." };
+  }
 
   if (profile?.role !== "admin") {
     await supabase.auth.signOut();

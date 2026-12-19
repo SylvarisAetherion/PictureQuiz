@@ -13,45 +13,68 @@ import {
 } from "@/lib/utils";
 import type { Question } from "@/types";
 
+type FileItem = {
+  id: string;
+  file: File | null;
+  path: string | null;
+  preview: string | null;
+};
+
 export function QuestionForm({ initial }: { initial?: Question }) {
   const router = useRouter();
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [items, setItems] = useState<FileItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const currentUrl = initial ? imageUrl(initial.image_path) : null;
-
   useEffect(() => {
-    if (!file) {
-      setPreview(null);
-      return;
+    if (initial) {
+      setItems(
+        initial.image_paths.map((p) => ({
+          id: crypto.randomUUID(),
+          file: null,
+          path: p,
+          preview: imageUrl(p),
+        }))
+      );
+    } else {
+      setItems([]);
     }
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  }, [initial]);
 
-  function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0] ?? null;
+  function onPickFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
     setError(null);
-    if (!f) {
-      setFile(null);
-      return;
+
+    const newItems: FileItem[] = [];
+    for (const f of files) {
+      if (!ALLOWED_IMAGE_TYPES[f.type]) {
+        setError(`Loại file ${f.type} không được hỗ trợ.`);
+        continue;
+      }
+      if (f.size > MAX_IMAGE_BYTES) {
+        setError(`File ${f.name} vượt quá 5 MB.`);
+        continue;
+      }
+      newItems.push({
+        id: crypto.randomUUID(),
+        file: f,
+        path: null,
+        preview: URL.createObjectURL(f),
+      });
     }
-    if (!ALLOWED_IMAGE_TYPES[f.type]) {
-      setError("Chỉ hỗ trợ ảnh JPG, PNG hoặc WEBP.");
-      e.target.value = "";
-      setFile(null);
-      return;
-    }
-    if (f.size > MAX_IMAGE_BYTES) {
-      setError("Ảnh tối đa 5 MB.");
-      e.target.value = "";
-      setFile(null);
-      return;
-    }
-    setFile(f);
+
+    setItems((prev) => [...prev, ...newItems]);
+    e.target.value = "";
+  }
+
+  function removeItem(id: string) {
+    setItems((prev) => {
+      const item = prev.find((i) => i.id === id);
+      if (item?.file && item.preview) {
+        URL.revokeObjectURL(item.preview);
+      }
+      return prev.filter((i) => i.id !== id);
+    });
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -63,35 +86,40 @@ export function QuestionForm({ initial }: { initial?: Question }) {
       setError("Vui lòng nhập đáp án.");
       return;
     }
-    if (!file && !initial) {
-      setError("Vui lòng chọn ảnh cho câu hỏi.");
+    if (items.length === 0) {
+      setError("Vui lòng chọn ít nhất 1 ảnh cho câu hỏi.");
       return;
     }
 
     setPending(true);
     const supabase = createClient();
-    let uploadedPath: string | null = null;
-    let imagePath = initial?.image_path ?? "";
+    const uploadedPaths: string[] = [];
 
     try {
-      if (file) {
-        const ext = ALLOWED_IMAGE_TYPES[file.type];
-        uploadedPath = `${crypto.randomUUID()}.${ext}`;
-        const { error: upError } = await supabase.storage
-          .from(STORAGE_BUCKET)
-          .upload(uploadedPath, file, {
-            contentType: file.type,
-            upsert: false,
-            cacheControl: "31536000",
-          });
-        if (upError) {
-          uploadedPath = null;
-          throw new Error(`Upload ảnh thất bại: ${upError.message}`);
+      const finalPaths: string[] = [];
+
+      for (const item of items) {
+        if (item.path) {
+          finalPaths.push(item.path);
+        } else if (item.file) {
+          const ext = ALLOWED_IMAGE_TYPES[item.file.type];
+          const uploadedPath = `${crypto.randomUUID()}.${ext}`;
+          const { error: upError } = await supabase.storage
+            .from(STORAGE_BUCKET)
+            .upload(uploadedPath, item.file, {
+              contentType: item.file.type,
+              upsert: false,
+              cacheControl: "31536000",
+            });
+          if (upError) {
+            throw new Error(`Upload ảnh thất bại: ${upError.message}`);
+          }
+          uploadedPaths.push(uploadedPath);
+          finalPaths.push(uploadedPath);
         }
-        imagePath = uploadedPath;
       }
 
-      fd.set("image_path", imagePath);
+      finalPaths.forEach((p) => fd.append("image_paths", p));
       if (initial) fd.set("id", initial.id);
 
       const res = await saveQuestion(fd);
@@ -100,16 +128,14 @@ export function QuestionForm({ initial }: { initial?: Question }) {
       router.push("/admin/questions?saved=1");
       router.refresh();
     } catch (err) {
-      // Lưu lỗi: dọn ảnh vừa upload để không để lại file rác.
-      if (uploadedPath) {
-        await supabase.storage.from(STORAGE_BUCKET).remove([uploadedPath]);
+      if (uploadedPaths.length > 0) {
+        await supabase.storage.from(STORAGE_BUCKET).remove(uploadedPaths);
       }
       setError(err instanceof Error ? err.message : "Đã xảy ra lỗi.");
       setPending(false);
     }
   }
 
-  const shownImage = preview ?? currentUrl;
 
   return (
     <form onSubmit={onSubmit} className="card grid gap-8 p-6 lg:grid-cols-2">
@@ -186,28 +212,48 @@ export function QuestionForm({ initial }: { initial?: Question }) {
         </label>
       </div>
 
-      <div className="space-y-3">
-        <label htmlFor="image" className="label">
-          Hình ảnh {!initial && <span className="text-rose-400">*</span>}
+      <div className="space-y-4">
+        <label className="label">
+          Hình ảnh <span className="text-rose-400">*</span>
         </label>
-        <div className="flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-navy-950 ring-1 ring-white/10">
-          {shownImage ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={shownImage} alt="Xem trước ảnh" className="h-full w-full object-contain" />
-          ) : (
-            <span className="text-sm text-white/40">Chưa chọn ảnh</span>
-          )}
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {items.map((item) => (
+            <div
+              key={item.id}
+              className="group relative aspect-square overflow-hidden rounded-xl bg-navy-950 ring-1 ring-white/10"
+            >
+              {item.preview && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={item.preview}
+                  alt="Xem trước"
+                  className="h-full w-full object-cover"
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => removeItem(item.id)}
+                className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-white opacity-0 transition-opacity group-hover:opacity-100"
+              >
+                &times;
+              </button>
+            </div>
+          ))}
+          <label className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-white/10 bg-navy-900/50 hover:bg-navy-900">
+            <span className="text-2xl text-white/40">+</span>
+            <span className="text-xs text-white/40 text-center px-2">Thêm ảnh</span>
+            <input
+              type="file"
+              multiple
+              accept="image/jpeg,image/png,image/webp"
+              onChange={onPickFiles}
+              className="hidden"
+            />
+          </label>
         </div>
-        <input
-          id="image"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={onPickFile}
-          className="block w-full text-sm text-white/70 file:mr-4 file:rounded-lg file:border-0 file:bg-navy-700 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-navy-800"
-        />
         <p className="text-xs text-white/40">
-          JPG, PNG hoặc WEBP, tối đa 5 MB.
-          {initial && " Bỏ trống để giữ ảnh hiện tại."}
+          JPG, PNG hoặc WEBP, tối đa 5 MB mỗi ảnh. Bạn có thể chọn nhiều ảnh.
         </p>
       </div>
 

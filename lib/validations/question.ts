@@ -7,9 +7,9 @@ export const questionSchema = z.object({
     .trim()
     .min(1, "Vui lòng nhập đáp án.")
     .max(200, "Đáp án tối đa 200 ký tự."),
-  image_path: z
-    .string()
-    .regex(IMAGE_PATH_REGEX, "Ảnh không hợp lệ. Vui lòng chọn lại ảnh."),
+  image_paths: z
+    .array(z.string().regex(IMAGE_PATH_REGEX, "Ảnh không hợp lệ."))
+    .min(1, "Vui lòng chọn ít nhất 1 ảnh cho câu hỏi."),
   difficulty: z.enum(["easy", "medium", "hard"]),
   sort_order: z
     .string()

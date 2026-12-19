@@ -130,13 +130,20 @@ export default async function QuestionsPage({
               {questions.map((item, i) => (
                 <tr key={item.id} className={item.is_active ? "" : "opacity-60"}>
                   <td className="px-4 py-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={imageUrl(item.image_path)}
-                      alt=""
-                      loading="lazy"
-                      className="h-14 w-20 rounded-lg bg-navy-800 object-cover"
-                    />
+                    <div className="relative h-14 w-20">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={imageUrl(item.image_paths[0])}
+                        alt=""
+                        loading="lazy"
+                        className="h-full w-full rounded-lg bg-navy-800 object-cover"
+                      />
+                      {item.image_paths.length > 1 && (
+                        <span className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-navy-950 ring-2 ring-navy-900">
+                          {item.image_paths.length}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     <p className="font-semibold">{item.answer}</p>

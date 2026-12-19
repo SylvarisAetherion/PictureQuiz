@@ -11,7 +11,7 @@ export async function GET() {
 
   const { data, error } = await supabase
     .from("game_questions")
-    .select("id, sort_order, difficulty, image_path")
+    .select("id, sort_order, difficulty, image_paths")
     .order("sort_order", { ascending: true });
 
   if (error) {
@@ -25,7 +25,7 @@ export async function GET() {
     id: q.id,
     sort_order: q.sort_order,
     difficulty: q.difficulty,
-    image_url: imageUrl(q.image_path),
+    image_urls: (q.image_paths as string[]).map(imageUrl),
   }));
 
   return NextResponse.json(

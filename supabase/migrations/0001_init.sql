@@ -32,7 +32,7 @@ as $$
 $$;
 
 revoke all on function public.is_admin() from public;
-grant execute on function public.is_admin() to authenticated;
+grant execute on function public.is_admin() to authenticated, service_role;
 
 -- Tự tạo profile (role = user) khi có tài khoản mới.
 create or replace function public.handle_new_user()
@@ -57,13 +57,17 @@ insert into public.profiles (id)
 select id from auth.users
 on conflict do nothing;
 
+-- Cấp quyền cho service_role và authenticated trên bảng profiles/questions
+grant all on public.profiles to service_role, authenticated;
+grant all on public.questions to service_role, authenticated;
+
 ------------------------------------------------------------------------
 -- questions
 ------------------------------------------------------------------------
 create table if not exists public.questions (
   id uuid primary key default gen_random_uuid(),
   answer text not null,
-  image_path text not null,
+  image_paths text[] not null default '{}',
   sort_order integer not null default 0,
   difficulty text not null default 'medium'
     check (difficulty in ('easy', 'medium', 'hard')),
@@ -110,7 +114,7 @@ create policy "questions_admin_all" on public.questions
 -- View chạy với quyền owner nên bỏ qua RLS của bảng gốc; chỉ lộ các cột an toàn
 -- và chỉ các câu đang hoạt động. Việc này là chủ ý.
 create or replace view public.game_questions as
-  select id, sort_order, difficulty, image_path
+  select id, sort_order, difficulty, image_paths
   from public.questions
   where is_active = true;
 
@@ -130,7 +134,7 @@ as $$
 $$;
 
 revoke all on function public.get_question_answer(uuid) from public;
-grant execute on function public.get_question_answer(uuid) to anon, authenticated;
+grant execute on function public.get_question_answer(uuid) to anon, authenticated, service_role;
 
 ------------------------------------------------------------------------
 -- Đổi thứ tự trong một transaction
@@ -154,7 +158,7 @@ end;
 $$;
 
 revoke all on function public.reorder_questions(uuid[]) from public;
-grant execute on function public.reorder_questions(uuid[]) to authenticated;
+grant execute on function public.reorder_questions(uuid[]) to authenticated, service_role;
 
 ------------------------------------------------------------------------
 -- Storage: bucket công khai (đọc ảnh), chỉ admin được ghi

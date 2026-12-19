@@ -141,8 +141,8 @@ export function GameBoard() {
     fn();
   };
 
-  const imgBroken = selected ? brokenImages.has(selected.id) : false;
-  const imgLoaded = selected ? loadedImages.has(selected.id) : false;
+  const imgBroken = selected ? Array.from(brokenImages).some(k => k.startsWith(selected.id)) : false;
+  const imgLoaded = selected ? Array.from(loadedImages).some(k => k.startsWith(selected.id)) : false;
 
   return (
     <div
@@ -159,14 +159,19 @@ export function GameBoard() {
             </span>
           </h1>
         </Link>
-        <button
-          type="button"
-          onClick={blurAfter(toggleFullscreen)}
-          className="btn-secondary"
-          title="Phím tắt: F"
-        >
-          {isFullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={blurAfter(toggleFullscreen)}
+            className="btn-secondary"
+            title="Phím tắt: F"
+          >
+            {isFullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
+          </button>
+          <Link href="/" className="btn-secondary">
+            Thoát
+          </Link>
+        </div>
       </header>
 
       {loading ? (
@@ -189,7 +194,7 @@ export function GameBoard() {
         <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           {/* Stage */}
           <section className="flex min-h-0 flex-col gap-4">
-            <div className="relative flex min-h-[320px] flex-1 items-center justify-center overflow-hidden rounded-3xl bg-navy-900 ring-2 ring-neon/30 shadow-[0_0_60px_-10px_rgba(34,211,238,0.35)]">
+            <div className="relative group flex min-h-[320px] flex-1 items-center justify-center overflow-hidden rounded-3xl bg-navy-900 ring-2 ring-neon/30 shadow-[0_0_60px_-10px_rgba(34,211,238,0.35)]">
               {!selected ? (
                 <div className="px-6 text-center">
                   <p className="text-3xl font-extrabold text-gold sm:text-5xl">
@@ -217,29 +222,43 @@ export function GameBoard() {
                   </button>
                 </div>
               ) : (
-                <>
-                  {!imgLoaded && (
-                    <div className="absolute inset-0 flex items-center justify-center text-white/50">
-                      Đang tải ảnh…
-                    </div>
+                <div
+                  className={cn(
+                    "grid h-full w-full gap-4 p-4",
+                    selected.image_urls.length === 1
+                      ? "grid-cols-1"
+                      : "grid-cols-2",
                   )}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    key={selected.id}
-                    src={selected.image_url}
-                    alt={`Câu hỏi ${selectedIndex + 1}`}
-                    onLoad={() =>
-                      setLoadedImages((prev) => new Set(prev).add(selected.id))
-                    }
-                    onError={() =>
-                      setBrokenImages((prev) => new Set(prev).add(selected.id))
-                    }
-                    className={cn(
-                      "h-full max-h-full w-full object-contain animate-fade",
-                      !imgLoaded && "opacity-0",
-                    )}
-                  />
-                </>
+                >
+                  {selected.image_urls.map((url, i) => (
+                    <div key={url + i} className="relative flex min-h-0 items-center justify-center">
+                      {!loadedImages.has(selected.id + "-" + i) && !brokenImages.has(selected.id + "-" + i) && (
+                        <div className="absolute inset-0 flex items-center justify-center text-white/50">
+                          Đang tải…
+                        </div>
+                      )}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={url}
+                        alt={`Câu hỏi ${selectedIndex + 1} - Ảnh ${i + 1}`}
+                        onLoad={() =>
+                          setLoadedImages((prev) => new Set(prev).add(selected.id + "-" + i))
+                        }
+                        onError={() =>
+                          setBrokenImages((prev) => new Set(prev).add(selected.id + "-" + i))
+                        }
+                        className={cn(
+                          "h-full max-h-full w-full object-contain animate-fade",
+                          !loadedImages.has(selected.id + "-" + i) && "opacity-0",
+                          brokenImages.has(selected.id + "-" + i) && "hidden",
+                        )}
+                      />
+                      {brokenImages.has(selected.id + "-" + i) && (
+                        <div className="text-sm text-rose-300">Lỗi tải ảnh</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
               )}
 
               {selected && (
