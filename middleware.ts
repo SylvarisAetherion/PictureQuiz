@@ -6,5 +6,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/game", "/game/:path*", "/api/game/:path*"],
+  matcher: ["/admin/:path*", "/game", "/game/:path*"],
 };

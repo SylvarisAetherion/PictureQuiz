@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DIFFICULTY_LABEL, DIFFICULTY_STYLE, cn } from "@/lib/utils";
 import type { GameQuestion } from "@/types";
 
-type StageQuestion = GameQuestion | {id:string; prompt:string; hint:string; sort_order:number; answer:string};
+type StageQuestion = (GameQuestion | {id:string; prompt:string; hint:string; sort_order:number; answer:string}) & {answer?: string};
 
 export function GameBoard({words=false}:{words?:boolean}) {
   const selection = useRef(0);
@@ -34,12 +34,6 @@ export function GameBoard({words=false}:{words?:boolean}) {
       if (!res.ok) throw new Error();
       const json = (await res.json()) as { questions: StageQuestion[] };
       setQuestions(json.questions);
-      // Đổ sẵn đáp án vào state
-      const initialAnswers: Record<string, string> = {};
-      json.questions.forEach((q) => {
-        initialAnswers[q.id] = q.answer;
-      });
-      setAnswers(initialAnswers);
     } catch {
       setLoadError("Không tải được câu hỏi. Kiểm tra kết nối mạng và thử lại.");
     } finally {
@@ -68,12 +62,17 @@ export function GameBoard({words=false}:{words?:boolean}) {
     [questions, selectedIndex, select],
   );
 
-  const toggleAnswer = useCallback(() => {
+  const toggleAnswer = useCallback(async () => {
     if (!selected) return;
     if (revealed) {
       setRevealed(false);
       return;
     }
+
+    if (selected.answer) {
+      setAnswers((prev) => ({ ...prev, [selected.id]: selected.answer! }));
+    }
+
     setRevealed(true);
     setDone((prev) => new Set(prev).add(selected.id));
   }, [selected, revealed]);
