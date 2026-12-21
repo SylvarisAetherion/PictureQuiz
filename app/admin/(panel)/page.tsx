@@ -37,6 +37,17 @@ export default async function DashboardPage() {
           Quản lý câu hỏi và đáp án
         </Link>
       </div>
+
+      <div className="card mb-8 flex flex-wrap items-center justify-between gap-4 p-5">
+        <div className="flex flex-col">
+          <h2 className="text-xl font-bold">03 · Lucky Draw</h2>
+          <p className="text-sm text-white/60">Đường đua hợp đồng</p>
+        </div>
+        <Link href="/admin/lucky-draw" className="btn-primary">
+          Quản lý danh sách và phiên
+        </Link>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold">02 · Nhìn hình đoán chữ</h1>
         <div className="flex gap-2">
