@@ -2,7 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   const db = createAdminClient();
   const options = { headers: { "Cache-Control": "private, no-store" } };
   const { data, error } = await db

@@ -34,22 +34,25 @@ export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isLogin = pathname === "/admin/login";
   const isGame = pathname === "/game" || pathname.startsWith("/game/");
-  const isApiGame = pathname.startsWith("/api/game/");
 
-  if (!user && (pathname.startsWith("/admin") || isGame || isApiGame) && !isLogin) {
-    if (isApiGame) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  if (!user && (pathname.startsWith("/admin") || isGame) && !isLogin) {
     const url = request.nextUrl.clone();
     url.pathname = "/admin/login";
     url.search = "";
     return NextResponse.redirect(url);
   }
 
-  if (user && (pathname.startsWith("/admin") || isGame || isApiGame) && !isLogin) {
+  if (user && (pathname.startsWith("/admin") || isGame) && !isLogin) {
     const adminSupabase = createAdminClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SECRET_KEY!
+      process.env.SUPABASE_SECRET_KEY!,
+      {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+      }
     );
     const { data: profile } = await adminSupabase
       .from("profiles")
@@ -61,15 +64,13 @@ export async function updateSession(request: NextRequest) {
 
     if (pathname.startsWith("/admin")) {
       if (role !== "admin") {
-        if (isApiGame) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         const url = request.nextUrl.clone();
         url.pathname = "/admin/login";
         url.search = "error=forbidden";
         return NextResponse.redirect(url);
       }
-    } else if (isGame || isApiGame) {
+    } else if (isGame) {
       if (role !== "admin" && role !== "user") {
-        if (isApiGame) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         const url = request.nextUrl.clone();
         url.pathname = "/admin/login";
         url.search = "error=forbidden";
