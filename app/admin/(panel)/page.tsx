@@ -31,8 +31,14 @@ export default async function DashboardPage() {
 
   return (
     <div>
+      <div className="card mb-8 flex flex-wrap items-center justify-between gap-4 p-5">
+        <h2 className="text-xl font-bold">01 · Say the Word</h2>
+        <Link href="/admin/words" className="btn-primary">
+          Quản lý câu hỏi và đáp án
+        </Link>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold">Tổng quan</h1>
+        <h1 className="text-2xl font-extrabold">02 · Nhìn hình đoán chữ</h1>
         <div className="flex gap-2">
           <Link href="/admin/questions" className="btn-secondary">
             Danh sách câu hỏi

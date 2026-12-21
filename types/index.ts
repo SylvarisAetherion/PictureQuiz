@@ -18,4 +18,5 @@ export type GameQuestion = {
   sort_order: number;
   difficulty: Difficulty;
   image_urls: string[];
+  answer: string;
 };

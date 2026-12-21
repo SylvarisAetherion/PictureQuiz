@@ -12,7 +12,7 @@ export default async function LoginPage({
     <main className="flex min-h-screen items-center justify-center px-6">
       <div className="card w-full max-w-sm p-8">
         <p className="text-xs font-semibold tracking-widest text-gold">
-          QUẢN TRỊ
+          TF GAME SHOW
         </p>
         <h1 className="mt-1 text-2xl font-extrabold">Đăng nhập</h1>
         {error === "forbidden" && (

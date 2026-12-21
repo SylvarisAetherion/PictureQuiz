@@ -5,10 +5,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DIFFICULTY_LABEL, DIFFICULTY_STYLE, cn } from "@/lib/utils";
 import type { GameQuestion } from "@/types";
 
-export function GameBoard() {
+type StageQuestion = GameQuestion | {id:string; prompt:string; hint:string; sort_order:number; answer:string};
+
+export function GameBoard({words=false}:{words?:boolean}) {
+  const selection = useRef(0);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  const [questions, setQuestions] = useState<GameQuestion[]>([]);
+  const [questions, setQuestions] = useState<StageQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -16,8 +19,6 @@ export function GameBoard() {
   const [revealed, setRevealed] = useState(false);
   const [done, setDone] = useState<Set<string>>(new Set());
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [answerLoading, setAnswerLoading] = useState(false);
-  const [answerError, setAnswerError] = useState<string | null>(null);
   const [brokenImages, setBrokenImages] = useState<Set<string>>(new Set());
   const [loadedImages, setLoadedImages] = useState<Set<string>>(new Set());
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -29,25 +30,31 @@ export function GameBoard() {
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await fetch("/api/game/questions", { cache: "no-store" });
+      const res = await fetch(words ? "/api/game/words" : "/api/game/questions", { cache: "no-store" });
       if (!res.ok) throw new Error();
-      const json = (await res.json()) as { questions: GameQuestion[] };
+      const json = (await res.json()) as { questions: StageQuestion[] };
       setQuestions(json.questions);
+      // Đổ sẵn đáp án vào state
+      const initialAnswers: Record<string, string> = {};
+      json.questions.forEach((q) => {
+        initialAnswers[q.id] = q.answer;
+      });
+      setAnswers(initialAnswers);
     } catch {
       setLoadError("Không tải được câu hỏi. Kiểm tra kết nối mạng và thử lại.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [words]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   const select = useCallback((id: string) => {
+    selection.current++;
     setSelectedId(id);
     setRevealed(false);
-    setAnswerError(null);
   }, []);
 
   const goRelative = useCallback(
@@ -61,34 +68,15 @@ export function GameBoard() {
     [questions, selectedIndex, select],
   );
 
-  const toggleAnswer = useCallback(async () => {
+  const toggleAnswer = useCallback(() => {
     if (!selected) return;
     if (revealed) {
       setRevealed(false);
       return;
     }
-    setAnswerError(null);
-
-    if (!answers[selected.id]) {
-      setAnswerLoading(true);
-      try {
-        const res = await fetch(`/api/game/questions/${selected.id}/answer`, {
-          cache: "no-store",
-        });
-        if (!res.ok) throw new Error();
-        const json = (await res.json()) as { answer: string };
-        setAnswers((prev) => ({ ...prev, [selected.id]: json.answer }));
-      } catch {
-        setAnswerError("Không lấy được đáp án. Thử lại.");
-        setAnswerLoading(false);
-        return;
-      }
-      setAnswerLoading(false);
-    }
-
     setRevealed(true);
     setDone((prev) => new Set(prev).add(selected.id));
-  }, [selected, revealed, answers]);
+  }, [selected, revealed]);
 
   const toggleFullscreen = useCallback(async () => {
     try {
@@ -147,15 +135,15 @@ export function GameBoard() {
   return (
     <div
       ref={rootRef}
-      className="flex min-h-screen flex-col bg-navy-950 p-4 sm:p-6 lg:h-screen lg:overflow-hidden"
+      className="flex min-h-screen flex-col bg-navy-950 p-4 sm:p-6 lg:h-screen lg:overflow-auto"
     >
       {/* Header */}
-      <header className="mb-4 flex items-center justify-between gap-4">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <Link href="/" className="group">
           <h1 className="text-2xl font-extrabold tracking-tight sm:text-4xl">
-            <span className="text-gold">NHÌN HÌNH</span>{" "}
+            <span className="text-gold">{words?"SAY THE":"NHÌN HÌNH"}</span>{" "}
             <span className="bg-gradient-to-r from-neon to-neon-pink bg-clip-text text-transparent">
-              ĐOÁN CHỮ
+              {words?"WORD":"ĐOÁN CHỮ"}
             </span>
           </h1>
         </Link>
@@ -169,7 +157,7 @@ export function GameBoard() {
             {isFullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
           </button>
           <Link href="/" className="btn-secondary">
-            Thoát
+            Chọn game
           </Link>
         </div>
       </header>
@@ -203,6 +191,12 @@ export function GameBoard() {
                   <p className="mt-3 text-lg text-white/60">
                     Bấm vào một ô số để bắt đầu.
                   </p>
+                </div>
+              ) : "prompt" in selected ? (
+                <div key={selected.id} className="max-h-full w-full overflow-auto p-6 text-center">
+                  <div className="mb-6 font-bold uppercase tracking-widest text-neon">Câu {selectedIndex+1}</div>
+                  <h2 className="break-words text-[clamp(1.5rem,3.3vw,4rem)] font-extrabold leading-snug">{selected.prompt}</h2>
+                  <div className="mt-8 text-5xl font-bold text-gold sm:text-6xl">{selected.hint.toLocaleUpperCase("vi")}<span className="ml-3 inline-block w-1/3 border-b-4 border-dashed border-gold/60" /></div>
                 </div>
               ) : imgBroken ? (
                 <div className="px-6 text-center">
@@ -267,7 +261,7 @@ export function GameBoard() {
                 </div>
               )}
 
-              {selected && (
+              {selected && "difficulty" in selected && (
                 <div className="absolute left-4 top-4 flex items-center gap-2">
                   <span className="rounded-xl bg-navy-950/80 px-3.5 py-1.5 text-lg font-extrabold text-gold ring-1 ring-gold/40 backdrop-blur">
                     Câu {selectedIndex + 1}
@@ -289,7 +283,7 @@ export function GameBoard() {
               {revealed && selected ? (
                 <p
                   key={selected.id + "-answer"}
-                  className="animate-pop text-3xl font-extrabold uppercase tracking-wide text-gold sm:text-5xl lg:text-6xl"
+                  className={words?"animate-pop break-words text-[clamp(1.3rem,3vw,3rem)] font-extrabold leading-tight text-gold":"animate-pop text-3xl font-extrabold uppercase tracking-wide text-gold sm:text-5xl lg:text-6xl"}
                 >
                   {answers[selected.id]}
                 </p>
@@ -299,12 +293,6 @@ export function GameBoard() {
                 </p>
               )}
             </div>
-
-            {answerError && (
-              <p role="alert" className="text-center text-rose-300">
-                {answerError}
-              </p>
-            )}
 
             {/* Controls */}
             <div className="grid grid-cols-[1fr_2fr_1fr] gap-3">
@@ -319,10 +307,10 @@ export function GameBoard() {
               <button
                 type="button"
                 onClick={blurAfter(toggleAnswer)}
-                disabled={!selected || answerLoading}
+                disabled={!selected}
                 className="btn-primary py-4 text-lg sm:text-2xl"
               >
-                {answerLoading ? "Đang tải…" : revealed ? "Ẩn đáp án" : "Hiện đáp án"}
+                {revealed ? "Ẩn đáp án" : "Hiện đáp án"}
               </button>
               <button
                 type="button"

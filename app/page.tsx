@@ -1,76 +1,98 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { logout } from "./admin/login/actions";
+
+const games = [
+  {
+    name: "Say the Word",
+    href: "/game/words",
+    description: "Đoán câu trả lời chuẩn công sở từ một chữ cái.",
+    icon: "T___",
+  },
+  {
+    name: "Nhìn hình đoán chữ",
+    href: "/game",
+    description: "Ghép các manh mối trong ảnh để tìm từ khóa.",
+    icon: "▧ + ▧",
+  },
+];
 
 export default async function HomePage() {
-  const supabase = await createClient();
   const {
     data: { user },
-  } = await supabase.auth.getUser();
-
-  let isAdmin = false;
-  if (user) {
-    const adminSupabase = createAdminClient();
-    const { data: profile } = await adminSupabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
-    isAdmin = profile?.role === "admin";
-    const canPlay = profile?.role === "admin" || profile?.role === "user";
-    
-    return (
-      <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-6 text-center">
-        <p className="mb-4 rounded-full bg-gold/10 px-4 py-1 text-sm font-semibold tracking-widest text-gold ring-1 ring-gold/30">
-          GAME SHOW
-        </p>
-        <h1 className="text-5xl font-extrabold leading-tight tracking-tight sm:text-7xl">
-          NHÌN HÌNH
-          <br />
-          <span className="bg-gradient-to-r from-gold to-neon bg-clip-text text-transparent">
-            ĐOÁN CHỮ
-          </span>
-        </h1>
-        <p className="mt-6 max-w-md text-lg text-white/60">
-          Chọn câu hỏi, chiếu hình thật lớn và hé lộ đáp án đúng lúc.
-        </p>
-        <div className="mt-10 flex flex-wrap justify-center gap-4">
-          {canPlay && (
-            <Link href="/game" className="btn-primary px-8 py-4 text-lg">
-              Vào chơi
-            </Link>
-          )}
-          <Link href="/admin" className="btn-secondary px-8 py-4 text-lg">
-            Quản trị
-          </Link>
-        </div>
-      </main>
-    );
-  }
-
+  } = await (await createClient()).auth.getUser();
+  const profile = user
+    ? (
+        await createAdminClient()
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .maybeSingle()
+      ).data
+    : null;
+  const canPlay = profile?.role === "admin" || profile?.role === "user";
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-6 text-center">
-      <p className="mb-4 rounded-full bg-gold/10 px-4 py-1 text-sm font-semibold tracking-widest text-gold ring-1 ring-gold/30">
-        GAME SHOW
-      </p>
-      <h1 className="text-5xl font-extrabold leading-tight tracking-tight sm:text-7xl">
-        NHÌN HÌNH
-        <br />
-        <span className="bg-gradient-to-r from-gold to-neon bg-clip-text text-transparent">
-          ĐOÁN CHỮ
+    <main className="mx-auto flex min-h-screen max-w-5xl flex-col justify-center px-6 py-12">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <span className="font-bold tracking-widest text-gold">
+          TF / YEAR END PARTY
         </span>
-      </h1>
-      <p className="mt-6 max-w-md text-lg text-white/60">
-        Chọn câu hỏi, chiếu hình thật lớn và hé lộ đáp án đúng lúc.
-      </p>
-      <div className="mt-10 flex flex-wrap justify-center gap-4">
-        <Link href="/admin/login" className="btn-primary px-8 py-4 text-lg">
-          Đăng nhập
-        </Link>
-        <Link href="/admin" className="btn-secondary px-8 py-4 text-lg">
-          Quản trị
-        </Link>
+        {user && (
+          <div className="flex gap-3">
+            {profile?.role === "admin" && (
+              <Link className="btn-secondary" href="/admin">
+                Quản trị
+              </Link>
+            )}
+            <form action={logout}>
+              <button className="btn-secondary">Đăng xuất</button>
+            </form>
+          </div>
+        )}
       </div>
+      <h1 className="mb-8 mt-12 text-4xl font-extrabold tracking-tight sm:text-6xl">
+        {canPlay ? "Chọn trò chơi" : "Game Show"}
+      </h1>
+      <div className="grid gap-5 md:grid-cols-2">
+        {games.map((game, i) => (
+          <Link
+            key={game.href}
+            href={canPlay ? game.href : "/admin/login"}
+            className="card group flex flex-col p-7 transition hover:-translate-y-1 hover:ring-neon focus-visible:ring-neon"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold tracking-widest text-white/60">
+                GAME 0{i + 1}
+              </span>
+              <span
+                aria-hidden
+                className={
+                  i ? "text-3xl text-neon" : "text-3xl font-bold text-gold"
+                }
+              >
+                {game.icon}
+              </span>
+            </div>
+            <h2 className="mb-3 mt-12 text-3xl font-extrabold">{game.name}</h2>
+            <p className="mb-8 text-white/70">{game.description}</p>
+            <span
+              className={
+                i
+                  ? "mt-auto font-bold text-neon"
+                  : "mt-auto font-bold text-gold"
+              }
+            >
+              {canPlay ? "Vào chơi" : "Đăng nhập để chơi"} →
+            </span>
+          </Link>
+        ))}
+      </div>
+      {user && !canPlay && (
+        <p role="alert">
+          Không xác định được quyền tài khoản. Vui lòng đăng nhập lại.
+        </p>
+      )}
     </main>
   );
 }

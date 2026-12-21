@@ -10,8 +10,8 @@ const font = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: "Nhìn hình đoán chữ",
-  description: "Game show nhìn hình đoán chữ",
+  title: "TF Game Show",
+  description: "Say the Word và Nhìn hình đoán chữ",
 };
 
 export default function RootLayout({
