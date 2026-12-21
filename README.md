@@ -1,61 +1,39 @@
-# Picture Quiz — Nhìn hình đoán chữ
+# TF Game Show · Say the Word và Nhìn hình đoán chữ
 
-Next.js (App Router) + TypeScript + Tailwind + Supabase (Postgres, Auth, Storage), deploy trên Vercel.
+## Cập nhật dự án PictureQuiz đang chạy
 
-## 1. Chạy local
+Bản này dựa trên commit `c47814b` của nhánh main. Giữ nguyên project Supabase, tài khoản, cấu hình Vercel, kho ảnh và đường dẫn Game 2.
+
+1. Trong SQL Editor của Supabase hiện tại, chạy riêng `supabase/migrations/0004_word_questions.sql`. Script cần hàm `public.is_admin()` của dự án cũ. Không chạy lại các migration cũ trên hệ thống đang dùng.
+2. Nếu muốn có 20 câu mẫu, chạy `supabase/seed_words.sql` trước khi thêm câu đầu tiên. Script chỉ nạp khi bảng trống.
+3. Giữ nguyên `.env.local` và kiểm tra trên Vercel có đủ ba biến trong `.env.example`. Chỉ đặt `SUPABASE_SECRET_KEY` phía máy chủ. Không commit khóa thật.
+4. Áp dụng bản vá trên nhánh mới trong repo local còn sạch, hoặc sao chép mã nguồn đã giải nén vào repo. Chỉ chọn một cách. Ví dụ với bản vá để ở thư mục cha của repo, chạy từ thư mục gốc repo.
 
 ```bash
-npm install
-cp .env.example .env.local   # điền URL và anon key của Supabase
-npm run dev
+git switch -c feature/say-the-word
+git apply --check ../PictureQuiz.patch
+git apply ../PictureQuiz.patch
+npm ci
+npm run typecheck
+npm run build
+npm start
 ```
 
-Mở http://localhost:3000.
+5. Thử đăng nhập bằng tài khoản người chơi và quản trị. Kiểm tra cả hai trò chơi, tạo một câu thử, sửa đáp án, ẩn, hiện và xóa. Sau mỗi lần sửa, tải lại tab đang trình chiếu để lấy bộ câu hỏi mới. Kiểm tra thay đổi với `git status` trước khi commit và đẩy nhánh lên GitHub để triển khai theo quy trình Vercel hiện có.
 
-## 2. Thiết lập Supabase
+## Điều khiển
 
-1. Tạo project tại supabase.com.
-2. Vào **SQL Editor**, dán toàn bộ `supabase/migrations/0001_init.sql` và chạy. File này tạo:
-   - bảng `profiles`, `questions` và bật RLS,
-   - view `game_questions` (công khai, **không có đáp án**) và hàm `get_question_answer(id)`,
-   - hàm `reorder_questions(ids)` (đổi thứ tự trong một transaction),
-   - bucket Storage `question-images` (public đọc, chỉ admin ghi, giới hạn 5 MB, JPG/PNG/WEBP).
-3. **Authentication → Users → Add user**: tạo tài khoản admin (email + mật khẩu).
-4. Cấp quyền admin trong SQL Editor:
-
-   ```sql
-   update public.profiles set role = 'admin'
-   where id = (select id from auth.users where email = 'email-cua-ban@example.com');
-   ```
-5. (Khuyến nghị) **Authentication → Providers → Email**: tắt "Allow new users to sign up" để không ai tự đăng ký. Dù đăng ký được, tài khoản mới chỉ có role `user` và không vào được `/admin`.
-
-## 3. Deploy Vercel
-
-1. Đẩy code lên GitHub, import repo vào Vercel.
-2. Thêm biến môi trường: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-3. Deploy, sau đó chạy smoke test theo checklist trong kế hoạch.
-
-Không cần `SUPABASE_SERVICE_ROLE_KEY`.
-
-## 4. Cách hoạt động
-
-| Đường dẫn | Mô tả |
+| Đường dẫn | Chức năng |
 | --- | --- |
-| `/` | Trang giới thiệu |
-| `/game` | Màn hình chơi: lưới câu hỏi + sân khấu ảnh lớn |
-| `/admin/login` | Đăng nhập admin |
-| `/admin` | Dashboard |
-| `/admin/questions` | Danh sách, tìm kiếm, lọc, đổi thứ tự, ẩn/hiện, xóa |
-| `/admin/questions/new`, `/admin/questions/[id]` | Tạo / sửa câu hỏi |
+| `/` | Chọn game sau khi đăng nhập bằng tài khoản user hoặc admin |
+| `/game/words` | Game 1 · Say the Word |
+| `/game` | Game 2 · Nhìn hình đoán chữ |
+| `/admin/words` | Quản lý câu hỏi và đáp án Game 1 |
+| `/admin/questions` | Quản lý câu hỏi hình ảnh Game 2 |
 
-Phím tắt trong game: `←` `→` chuyển câu, `Space` hiện/ẩn đáp án, `F` toàn màn hình.
+Chọn ô số để bắt đầu. Phím ← và → chuyển câu, Space hiện hoặc ẩn đáp án, F bật hoặc tắt toàn màn hình. Bấm **Chọn game** để quay lại. Tiến trình của lượt chơi đặt lại khi rời màn chơi.
 
-### Bảo mật
-
-- `/admin/*` được chặn ở middleware, layout (kiểm tra role `admin`) và từng server action. RLS ở database là lớp cuối.
-- Bảng `questions` (có đáp án) không đọc được với anonymous. Game đọc qua view `game_questions` (không có cột `answer`); đáp án lấy từng câu qua `/api/game/questions/[id]/answer` khi bấm **Hiện đáp án**.
-- **Giới hạn đã biết:** `/game` công khai nên người xem biết id câu hỏi vẫn có thể gọi endpoint đáp án (ví dụ qua tab Network). Nếu cần chống điều này thật sự, hãy yêu cầu đăng nhập để vào `/game` hoặc làm chế độ trình chiếu riêng.
-- View `game_questions` chạy với quyền owner có chủ ý; Supabase Advisor có thể cảnh báo "security definer view" cho nó.
+Game 1 sắp xếp theo số thứ tự tăng dần. Khi trùng số, câu tạo trước sẽ đứng trước. Chữ gợi ý lấy từ ký tự đầu của đáp án. Danh sách trình chiếu chỉ có câu đang hiện và không kèm đáp án. Tài khoản được chơi vẫn có thể yêu cầu đáp án từng câu qua API. BTC nên dùng tài khoản trình chiếu riêng nếu muốn giữ bí mật đáp án với khán giả.
 
 ### Ảnh
 
