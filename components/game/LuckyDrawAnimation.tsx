@@ -1,8 +1,28 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { LuckyDrawParticipant } from "@/types";
 import { calculateFrame } from "@/lib/lucky-draw/engine";
-import { RaceFrame, RunnerState } from "@/lib/lucky-draw/types";
+import { RaceFrame } from "@/lib/lucky-draw/types";
 import raceData from "@/assets/race-60.json";
+
+// Canvas requires a concrete CSS font shorthand, including a fallback family.
+function fitFont(ctx: CanvasRenderingContext2D, text: string, size: number, width: number) {
+  ctx.font = `bold ${size}px Arial, sans-serif`;
+  const measured = ctx.measureText(text).width;
+  if (measured > width) {
+    ctx.font = `bold ${Math.max(16, Math.floor(size * width / measured))}px Arial, sans-serif`;
+  }
+}
+
+function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number,
+               radius: number, fill: string, edge: string) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
 
 interface Assets {
   track: HTMLImageElement;
@@ -85,7 +105,7 @@ export function LuckyDrawAnimation({
     if (!ctx) return;
 
     const { track, male, female, contract, win } = assetsRef.current;
-    const { runners, phase, top5 } = frame;
+    const { runners, phase } = frame;
 
     // Use 1280x720 logical size, but canvas might be scaled.
     // We already handle scaling via CSS or initial setup. 
@@ -97,42 +117,39 @@ export function LuckyDrawAnimation({
       
       // Winner contract animation
       const p = Math.min(1, (frame.elapsedTime - 20.4) / 0.8);
-      const scale = 0.2 + 0.8 * p;
-      const opacity = p;
-      
+      const scale = 1 - 0.18 * (1 - p) ** 3;
       ctx.save();
-      ctx.globalAlpha = opacity;
-      const cw = 648;
-      const ch = 259;
-      const cx = 640;
-      const cy = 414;
-      ctx.translate(cx, cy);
+      ctx.globalAlpha = Math.min(1, p * 3);
+      ctx.translate(640, 406);
       ctx.scale(scale, scale);
-      ctx.drawImage(contract, -cw/2, -ch/2, cw, ch);
-      
-      ctx.fillStyle = "#060B1F";
+      ctx.drawImage(contract, -485, -178, 970, 356);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      
-      // Prize
-      ctx.font = "bold 25px var(--font-sans)";
-      ctx.fillText("CHÚC MỪNG", 0, -62);
-      
-      // Winner Name
       const winner = runners.find(r => r.isWinner);
       if (winner) {
-        ctx.font = "bold 50px var(--font-sans)";
-        ctx.fillText(winner.full_name, 0, -2);
-        
-        ctx.font = "22px var(--font-sans)";
-        ctx.fillText(winner.department || "", 0, 54);
-        
-        ctx.fillStyle = "rgba(6, 11, 31, 0.8)";
-        ctx.font = "bold 20px var(--font-sans)";
-        ctx.fillText(prizeName.toUpperCase(), 0, 96);
+        const title = "CHÚC MỪNG";
+        ctx.fillStyle = "#924008";
+        fitFont(ctx, title, 30, 720);
+        ctx.fillText(title, 0, -98);
+        const name = winner.full_name.trim();
+        ctx.fillStyle = "#071e50";
+        fitFont(ctx, name, 78, 838);
+        ctx.fillText(name, 0, -28, 838);
+        if (winner.department) {
+          ctx.fillStyle = "#354465";
+          fitFont(ctx, winner.department, 28, 680);
+          ctx.fillText(winner.department, 0, 34, 680);
+        }
+        const prize = prizeName.toUpperCase();
+        const y = winner.department ? 92 : 66;
+        fitFont(ctx, prize, 28, 584);
+        const width = Math.min(640, ctx.measureText(prize).width + 56);
+        panel(ctx, -width / 2, y - 25, width, 50, 25, "#071e50", "#dc9a23");
+        ctx.fillStyle = "#ffda69";
+        ctx.fillText(prize, 0, y + 2, 584);
       }
       ctx.restore();
-      
+
       if (lastPhaseRef.current !== "result") {
         lastPhaseRef.current = "result";
         onComplete();
@@ -173,7 +190,9 @@ export function LuckyDrawAnimation({
       // X in raceData is the edge of the paper.
       // From JSON: "anchorMeaning": "approximate right edge of paper"
       // We need to offset the drawing so the paper edge is at r.x
-      const paperEdgeLocalX = raceData.atlas.sheets[r.type][r.frame][0];
+      const sheetKey = r.type === "male" ? "runner" : "female";
+      const [paperEdgeLocalX, paperCenterY] =
+          raceData.atlas.sheets[sheetKey][r.frame];
       const screenX = r.x - paperEdgeLocalX * r.scale;
       const screenY = r.y - raceData.atlas.footBaselineY * r.scale;
       
@@ -182,53 +201,66 @@ export function LuckyDrawAnimation({
       // Draw Name on paper (only if scale is large enough)
       if (r.scale > 0.15) {
         ctx.fillStyle = "#060B1F";
-        ctx.font = `bold ${10 * (r.scale / 0.2)}px var(--font-sans)`;
+        ctx.font = `bold ${22 * r.scale}px Arial, sans-serif`;
+        ctx.textBaseline = "middle";
         ctx.textAlign = "center";
         const paperCenterX = raceData.atlas.paperCenterX;
-        const paperCenterY = raceData.atlas.sheets[r.type][r.frame][1];
-        ctx.fillText(r.shortName, screenX + paperCenterX * r.scale, screenY + paperCenterY * r.scale);
+        ctx.fillText(r.shortName, screenX + paperCenterX * r.scale, screenY + paperCenterY * r.scale, 52 * r.scale);
       }
       
-      // Draw Name Tag (only in closer views)
-      if (r.opacity > 0.8 && r.scale > 0.15) {
-          const tag = raceData.label;
-          const tagX = r.x + tag.leftFromX * (r.scale / 0.12); // Adjust based on scale
-          const tagY = r.y - 50 * (r.scale / 0.12);
-          // Simplified tag drawing
-          ctx.fillStyle = "rgba(6, 11, 31, 0.6)";
-          ctx.roundRect(tagX, tagY, tag.width * (r.scale / 0.12), tag.height * (r.scale / 0.12), 5);
-          ctx.fill();
-          ctx.fillStyle = "#FFF";
-          ctx.font = `${tag.font * (r.scale / 0.12)}px var(--font-sans)`;
-          ctx.textAlign = "left";
-          ctx.fillText(r.shortName, tagX + 10, tagY + 24 * (r.scale / 0.12));
-      }
-
       ctx.restore();
     });
 
-    // Top 5 Overlay
-    if (phase === "racing" && runners.length > 5) {
-        ctx.save();
-        ctx.fillStyle = "rgba(6, 11, 31, 0.8)";
-        ctx.roundRect(951, 20, 300, 235, 10);
-        ctx.fill();
-        ctx.fillStyle = "#FFC83D";
-        ctx.font = "bold 18px var(--font-sans)";
-        ctx.fillText("TOP 5 DẪN ĐẦU", 970, 45);
-        
-        top5.forEach((t, i) => {
-            const y = 80 + i * 35;
-            ctx.fillStyle = "#FFF";
-            ctx.font = "16px var(--font-sans)";
-            ctx.fillText(`${i+1}. ${t.name}`, 970, y);
-            // Progress bar
-            ctx.fillStyle = "rgba(255,255,255,0.2)";
-            ctx.fillRect(1100, y - 12, 130, 10);
-            ctx.fillStyle = "#22D3EE";
-            ctx.fillRect(1100, y - 12, 130 * t.progress, 10);
-        });
-        ctx.restore();
+    // Label only separated lanes. Draw last so another sprite cannot cover text.
+    const t = frame.elapsedTime;
+    if (t >= 12.7 && (t < 17 || t >= 17.7)) {
+      ctx.save();
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "center";
+      const final = t >= 17.7;
+      const fadeIn = (t - (final ? 17.7 : 12.7)) / 0.22;
+      ctx.globalAlpha = Math.min(1, fadeIn, final ? 1 : (17 - t) / 0.22);
+      for (const r of runners) {
+        if (r.opacity < 0.99 || r.y < 340) continue;
+        const h = final ? 60 : 42;
+        const max = final ? 330 : 248;
+        fitFont(ctx, r.shortName, final ? 35 : 26, max);
+        const w = Math.min(max, ctx.measureText(r.shortName).width) + 42;
+        const left = r.x - (final ? 106 : 67) - w;
+        const cy = r.y - (final ? 41 : 24);
+        panel(ctx, left - 2, cy - h / 2 + 3, w + 4, h, 14, "#061539", "#061539");
+        panel(ctx, left, cy - h / 2, w, h, 13, final ? "#ffda56" : "#f7feff",
+          final ? "#fff3b3" : "#33e6ff");
+        ctx.fillStyle = "#061539";
+        ctx.fillText(r.shortName, left + w / 2, cy + 2, max);
+      }
+      ctx.restore();
+    }
+
+    if (phase === "racing" && runners.length > 1) {
+      ctx.save();
+      ctx.textBaseline = "middle";
+      const visible = runners.filter(r => r.opacity > 0.5 && r.y > 0)
+        .sort((a, b) => a.rank - b.rank).slice(0, 5);
+      panel(ctx, 854, 18, 404, 64 + visible.length * 45, 18, "#061433f5", "#4983b3");
+      ctx.fillStyle = "#ffda69";
+      ctx.font = "bold 24px Arial, sans-serif";
+      ctx.fillText(`TOP ${visible.length} DẪN ĐẦU`, 876, 49);
+      visible.forEach((entry, i) => {
+        const y = 92 + 45 * i;
+        const accent = i === 0 ? "#ffda69" : "#54e6ff";
+        ctx.fillStyle = accent;
+        ctx.font = "bold 22px Arial, sans-serif";
+        ctx.fillText(String(i + 1), 878, y);
+        ctx.fillStyle = i === 0 ? accent : "#fff";
+        fitFont(ctx, entry.shortName, 24, 194);
+        ctx.fillText(entry.shortName, 910, y, 194);
+        ctx.fillStyle = "#314466";
+        ctx.fillRect(1120, y - 5, 116, 10);
+        ctx.fillStyle = accent;
+        ctx.fillRect(1120, y - 5, 116 * entry.progress, 10);
+      });
+      ctx.restore();
     }
 
     // Countdown
@@ -236,10 +268,12 @@ export function LuckyDrawAnimation({
       const remaining = 3 - frame.elapsedTime;
       const count = Math.ceil(remaining);
       if (count > 0) {
+        ctx.save();
         ctx.fillStyle = "#FFC83D";
-        ctx.font = "bold 150px var(--font-sans)";
+        ctx.font = "bold 150px Arial, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(count.toString(), 640, 300);
+        ctx.restore();
       }
     }
   }, [prizeName, onComplete]);
@@ -259,7 +293,7 @@ export function LuckyDrawAnimation({
     const frame = calculateFrame(elapsed, participants, winnerId, { width: 1280, height: 720, vpx: 1 });
     renderFrame(frame);
 
-    if (frame.phase !== "result" || elapsed < 25) {
+    if (frame.phase !== "result" || elapsed < 21.2) {
       requestRef.current = requestAnimationFrame(loop);
     }
   }, [participants, winnerId, renderFrame, startedAt]);
@@ -268,15 +302,16 @@ export function LuckyDrawAnimation({
     if (ready) {
       requestRef.current = requestAnimationFrame(loop);
     }
+    return () => cancelAnimationFrame(requestRef.current);
   }, [ready, loop]);
 
   return (
-    <div className="flex h-full w-full items-center justify-center bg-black overflow-hidden">
+    <div className="fixed inset-0 flex items-center justify-center bg-black overflow-hidden">
       <canvas
         ref={canvasRef}
         width={1280}
         height={720}
-        className="max-h-full max-w-full object-contain"
+        className="h-full w-full object-contain"
         style={{ aspectRatio: "16/9" }}
       />
     </div>

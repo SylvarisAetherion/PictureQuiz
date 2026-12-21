@@ -14,6 +14,7 @@ function LuckyDrawControl() {
   const [participants, setParticipants] = useState<LuckyDrawParticipant[]>([]);
   const [prizeName, setPrizeName] = useState("Giải Khuyến Khích");
   const [sessions, setSessions] = useState<LuckyDrawSession[]>([]);
+  const [finished, setFinished] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [drawResult, setDrawResult] = useState<{
     roundId: string;
@@ -50,6 +51,7 @@ function LuckyDrawControl() {
   const startDraw = async () => {
     if (!sessionId || !prizeName.trim()) return;
     
+    setFinished(false);
     setDrawing(true);
     setDrawResult(null);
 
@@ -91,6 +93,7 @@ function LuckyDrawControl() {
           winnerId={drawResult.winnerId}
           prizeName={prizeName}
           onComplete={async () => {
+              setFinished(true);
               // Confirm round on server when finished
               await fetch("/api/lucky-draw/draw", {
                   method: "PUT",
@@ -99,16 +102,16 @@ function LuckyDrawControl() {
           }}
           startedAt={drawResult.startedAt}
         />
-        <button
+        {finished && <button
           onClick={() => {
             setDrawResult(null);
             setDrawing(false);
             loadParticipants();
           }}
-          className="btn-primary fixed bottom-8 right-8 z-50 px-8 py-4 text-xl shadow-2xl"
+          className="btn-primary fixed bottom-2 right-3 z-50 px-4 py-2 text-sm sm:text-base shadow-2xl"
         >
           Lượt tiếp theo →
-        </button>
+        </button>}
       </div>
     );
   }
@@ -116,8 +119,8 @@ function LuckyDrawControl() {
   const eligible = participants.filter(p => p.status === 'eligible');
 
   return (
-    <div className="flex min-h-screen flex-col bg-navy-950 p-6">
-      <header className="mb-8 flex items-center justify-between">
+    <div className="flex min-h-screen flex-col bg-navy-950 p-4 sm:p-6">
+      <header className="mb-8 flex flex-wrap gap-4 items-center justify-between">
         <h1 className="text-3xl font-extrabold text-gold">Lucky Draw Control</h1>
         <div className="flex gap-3">
             <Link href="/admin/lucky-draw" className="btn-secondary">Admin</Link>
@@ -154,14 +157,14 @@ function LuckyDrawControl() {
           </div>
         </section>
 
-        <section className="card flex flex-col overflow-hidden">
+        <section className="card flex min-w-0 max-h-[65dvh] flex-col overflow-hidden">
           <div className="bg-white/5 px-6 py-4 font-bold uppercase tracking-wider text-white/60">
             Danh sách tham gia
           </div>
           <div className="flex-1 overflow-y-auto p-4">
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {participants.map(p => (
-                    <div key={p.id} className={`rounded-lg p-2 text-sm ${p.status === 'won' ? 'bg-gold/20 text-gold' : 'bg-white/5 text-white/60'}`}>
+                    <div key={p.id} className={`rounded-lg break-words p-2 text-sm ${p.status === 'won' ? 'bg-gold/20 text-gold' : 'bg-white/5 text-white/60'}`}>
                         {p.full_name}
                     </div>
                 ))}
