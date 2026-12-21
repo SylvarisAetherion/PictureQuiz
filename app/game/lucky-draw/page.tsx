@@ -13,10 +13,13 @@ function LuckyDrawControl() {
   const [session, setSession] = useState<LuckyDrawSession | null>(null);
   const [participants, setParticipants] = useState<LuckyDrawParticipant[]>([]);
   const [prizeName, setPrizeName] = useState("Giải Khuyến Khích");
+  const [sessions, setSessions] = useState<LuckyDrawSession[]>([]);
   const [drawing, setDrawing] = useState(false);
   const [drawResult, setDrawResult] = useState<{
-    winner: LuckyDrawParticipant;
+    roundId: string;
+    winnerId: string;
     runners: LuckyDrawParticipant[];
+    startedAt: number;
   } | null>(null);
 
   const supabase = createClient();
@@ -83,10 +86,18 @@ function LuckyDrawControl() {
     return (
       <div className="relative h-screen w-screen">
         <LuckyDrawAnimation
+          key={drawResult.roundId}
           runners={drawResult.runners}
-          winnerId={drawResult.winner.id}
+          winnerId={drawResult.winnerId}
           prizeName={prizeName}
-          onComplete={() => {}}
+          onComplete={async () => {
+              // Confirm round on server when finished
+              await fetch("/api/lucky-draw/draw", {
+                  method: "PUT",
+                  body: JSON.stringify({ roundId: drawResult.roundId })
+              });
+          }}
+          startedAt={drawResult.startedAt}
         />
         <button
           onClick={() => {

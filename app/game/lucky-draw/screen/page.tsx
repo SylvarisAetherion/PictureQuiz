@@ -11,9 +11,11 @@ function ScreenContent() {
   const sessionId = searchParams.get("session");
   const [lastHistoryId, setLastHistoryId] = useState<string | null>(null);
   const [activeDraw, setActiveDraw] = useState<{
-    winner: LuckyDrawParticipant;
+    roundId: string;
+    winnerId: string;
     runners: LuckyDrawParticipant[];
     prizeName: string;
+    startedAt: number;
   } | null>(null);
 
   const supabase = createClient();
@@ -21,35 +23,54 @@ function ScreenContent() {
   useEffect(() => {
     if (!sessionId) return;
 
-    // Listen for new history records
+    // Listen for new rounds
     const channel = supabase
-      .channel("lucky_draw_history_changes")
+      .channel("lucky_draw_rounds_changes")
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
-          table: "lucky_draw_history",
+          table: "lucky_draw_rounds",
           filter: `session_id=eq.${sessionId}`,
         },
         async (payload) => {
-          const history = payload.new as LuckyDrawHistory & { runners: LuckyDrawParticipant[] };
-          if (history.id === lastHistoryId) return;
+          const round = payload.new as any;
           
-          setLastHistoryId(history.id);
           setActiveDraw({
-            winner: { id: history.participant_id, full_name: history.winner_name, department: history.winner_department } as any,
-            runners: history.runners,
-            prizeName: history.prize_name
+            roundId: round.id,
+            winnerId: round.winner_id,
+            runners: round.runners_snapshot,
+            prizeName: round.prize_name,
+            startedAt: new Date(round.started_at).getTime()
           });
         }
       )
       .subscribe();
 
+    // Initial check for active round
+    supabase
+        .from("lucky_draw_rounds")
+        .select("*")
+        .eq("session_id", sessionId)
+        .eq("status", "running")
+        .maybeSingle()
+        .then(({ data }) => {
+            if (data) {
+                setActiveDraw({
+                    roundId: data.id,
+                    winnerId: data.winner_id,
+                    runners: data.runners_snapshot,
+                    prizeName: data.prize_name,
+                    startedAt: new Date(data.started_at).getTime()
+                });
+            }
+        });
+
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [sessionId, lastHistoryId]);
+  }, [sessionId]);
 
   if (!sessionId) return <div>No session ID</div>;
 
@@ -63,10 +84,12 @@ function ScreenContent() {
 
   return (
     <LuckyDrawAnimation
+      key={activeDraw.roundId}
       runners={activeDraw.runners}
-      winnerId={activeDraw.winner.id}
+      winnerId={activeDraw.winnerId}
       prizeName={activeDraw.prizeName}
       onComplete={() => {}}
+      startedAt={activeDraw.startedAt}
     />
   );
 }

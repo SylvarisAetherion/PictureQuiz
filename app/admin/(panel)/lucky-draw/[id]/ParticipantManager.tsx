@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import type { LuckyDrawParticipant } from "@/types";
 import { createClient } from "@/lib/supabase/client";
 
@@ -14,17 +14,15 @@ export function ParticipantManager({
   const [participants, setParticipants] = useState(initialParticipants);
   const [importing, setImporting] = useState(false);
   const [input, setInput] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const supabase = createClient();
 
-  const addParticipants = async (names: string[]) => {
-    const newItems = names
-      .map((n) => n.trim())
-      .filter((n) => n.length > 0)
-      .map((name) => ({
+  const addParticipants = async (items: Partial<LuckyDrawParticipant>[]) => {
+    const newItems = items.map(item => ({
+        ...item,
         session_id: sessionId,
-        full_name: name,
         status: "eligible" as const,
-      }));
+    }));
 
     if (newItems.length === 0) return;
 
@@ -44,8 +42,47 @@ export function ParticipantManager({
     e.preventDefault();
     if (!input.trim()) return;
     const lines = input.split("\n").filter((l) => l.trim());
-    addParticipants(lines);
+    addParticipants(lines.map(name => ({ full_name: name })));
     setInput("");
+  };
+
+  const handleCsvImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      setImporting(true);
+      const reader = new FileReader();
+      reader.onload = async (event) => {
+          const text = event.target?.result as string;
+          const lines = text.split("\n").map(l => l.trim()).filter(l => l);
+          // Simple CSV parser (assuming comma separated and header)
+          const headers = lines[0].split(",").map(h => h.trim().toLowerCase());
+          const nameIdx = headers.indexOf("full_name");
+          const codeIdx = headers.indexOf("employee_code");
+          const deptIdx = headers.indexOf("department");
+          const shortIdx = headers.indexOf("short_name");
+
+          if (nameIdx === -1) {
+              alert("CSV phải có cột 'full_name'");
+              setImporting(false);
+              return;
+          }
+
+          const newRunners = lines.slice(1).map(line => {
+              const cells = line.split(",").map(c => c.trim());
+              return {
+                  full_name: cells[nameIdx],
+                  employee_code: codeIdx !== -1 ? cells[codeIdx] : undefined,
+                  department: deptIdx !== -1 ? cells[deptIdx] : undefined,
+                  short_name: shortIdx !== -1 ? cells[shortIdx] : undefined,
+              };
+          }).filter(r => r.full_name);
+
+          await addParticipants(newRunners);
+          setImporting(false);
+          if (fileInputRef.current) fileInputRef.current.value = "";
+      };
+      reader.readAsText(file);
   };
 
   const deleteParticipant = async (id: string) => {
@@ -138,6 +175,25 @@ export function ParticipantManager({
               Thêm vào danh sách
             </button>
           </form>
+          <div className="mt-4 pt-4 border-t border-white/5">
+              <input 
+                type="file" 
+                ref={fileInputRef} 
+                onChange={handleCsvImport} 
+                accept=".csv" 
+                className="hidden" 
+              />
+              <button 
+                onClick={() => fileInputRef.current?.click()}
+                disabled={importing}
+                className="btn-secondary w-full text-sm"
+              >
+                  {importing ? "Đang xử lý..." : "Nhập từ CSV"}
+              </button>
+              <p className="mt-2 text-[10px] text-white/40 leading-relaxed">
+                  CSV cần các cột: full_name, employee_code, department, short_name (chỉ full_name bắt buộc).
+              </p>
+          </div>
         </div>
 
         <div className="card p-5">

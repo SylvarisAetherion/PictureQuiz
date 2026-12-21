@@ -1,0 +1,274 @@
+{
+  "version": 3,
+  "unit": "px at 1280x720",
+  "width": 1280,
+  "height": 720,
+  "startX": 224,
+  "finishX": 1160,
+  "trackTop": 345,
+  "trackBottom": 699,
+  "closeLaneCenters": [
+    374,
+    433,
+    492,
+    551,
+    610,
+    669
+  ],
+  "colors": [
+    "#FFD267",
+    "#A4CBFF",
+    "#55E6FF",
+    "#C6A7FF",
+    "#8EF7BC",
+    "#FFAE98"
+  ],
+  "timelineSeconds": [
+    0,
+    3,
+    7,
+    12,
+    17,
+    20,
+    20.4,
+    21.2,
+    25
+  ],
+  "fadeSec": 0.7,
+  "keysSeconds": [
+    3,
+    5,
+    7,
+    9.5,
+    12,
+    14.5,
+    17,
+    18.5,
+    20
+  ],
+  "interpolation": "monotone cubic Hermite, harmonic interior slopes, zero endpoint slopes",
+  "roles": [
+    "winner",
+    "second",
+    "third",
+    "fourth",
+    "fifth",
+    "sixth"
+  ],
+  "frontX": [
+    [
+      224,
+      298,
+      414,
+      530,
+      694,
+      793,
+      944,
+      1034,
+      1160
+    ],
+    [
+      224,
+      322,
+      400,
+      580,
+      663,
+      840,
+      930,
+      1070,
+      1126
+    ],
+    [
+      224,
+      304,
+      430,
+      546,
+      678,
+      816,
+      956,
+      1050,
+      1096
+    ],
+    [
+      224,
+      290,
+      388,
+      564,
+      712,
+      780,
+      884,
+      960,
+      1048
+    ],
+    [
+      224,
+      282,
+      403,
+      516,
+      651,
+      822,
+      868,
+      950,
+      1020
+    ],
+    [
+      224,
+      319,
+      417,
+      554,
+      632,
+      752,
+      822,
+      925,
+      992
+    ]
+  ],
+  "middleX": [
+    [
+      224,
+      278,
+      366,
+      487,
+      596,
+      681,
+      776,
+      861,
+      940
+    ],
+    [
+      224,
+      260,
+      325,
+      460,
+      559,
+      651,
+      740,
+      830,
+      915
+    ]
+  ],
+  "crowdX": [
+    224,
+    244,
+    285,
+    413,
+    497,
+    585,
+    700,
+    795,
+    865
+  ],
+  "crowdColumnGap": 35,
+  "atlas": {
+    "width": 1774,
+    "height": 887,
+    "boundsX": [
+      0,
+      444,
+      887,
+      1331,
+      1774
+    ],
+    "boundsY": [
+      0,
+      444,
+      887
+    ],
+    "frameOrder": "row-major",
+    "sheets": {
+      "runner": [
+        [
+          367,
+          180
+        ],
+        [
+          367,
+          194
+        ],
+        [
+          370,
+          206
+        ],
+        [
+          370,
+          206
+        ],
+        [
+          373,
+          196
+        ],
+        [
+          372,
+          197
+        ],
+        [
+          372,
+          198
+        ],
+        [
+          370,
+          197
+        ]
+      ],
+      "female": [
+        [
+          368,
+          181
+        ],
+        [
+          367,
+          194
+        ],
+        [
+          370,
+          206
+        ],
+        [
+          371,
+          207
+        ],
+        [
+          372,
+          196
+        ],
+        [
+          372,
+          197
+        ],
+        [
+          372,
+          199
+        ],
+        [
+          372,
+          198
+        ]
+      ]
+    },
+    "anchorMeaning": "approximate right edge of paper, local pixels per frame; calibrate at native scale",
+    "paperCenterX": 325,
+    "footBaselineY": 424,
+    "cycleDistanceInSpriteHeights": 1.33
+  },
+  "label": {
+    "leftFromX": -212,
+    "width": 155,
+    "height": 36,
+    "font": 18
+  },
+  "result": {
+    "center": [
+      640,
+      414
+    ],
+    "size": [
+      648,
+      259
+    ],
+    "textCentersY": [
+      352,
+      412,
+      468
+    ]
+  }
+}
