@@ -16,6 +16,12 @@ const games = [
     description: "Ghép các manh mối trong ảnh để tìm từ khóa.",
     icon: "▧ + ▧",
   },
+  {
+    name: "Lucky Draw",
+    href: "/game/lucky-draw",
+    description: "Ai sẽ mang hợp đồng về đích đầu tiên?",
+    icon: "🏃‍♂️",
+  },
 ];
 
 export default async function HomePage() {
